@@ -18,7 +18,7 @@ namespace RCGAccess
 
     public static class Mod
     {
-        public const string Version = "0.4.8";
+        public const string Version = "0.5.5";
         public static string GameDir;
         public static string DataDir;
         public static string ProtoDir;
@@ -58,6 +58,7 @@ namespace RCGAccess
                 UiReader.OnSceneLoaded(scene.name);
                 Navigator.OnSceneLoaded(scene.name);
                 BossHelp.OnSceneLoaded();
+                CrusherHelp.OnSceneLoaded();
                 Combat.OnSceneLoaded(scene.name);
             }
             catch (Exception e) { Log.Error("OnSceneLoaded", e); }
@@ -112,6 +113,8 @@ namespace RCGAccess
                 NpcHelp.Update();
                 Combat.Update();
                 BossHelp.Update();
+                BusHelp.Update();
+                CrusherHelp.Update();
                 Navigator.Update();
             }
             catch (Exception e) { Log.Error("Update", e); }

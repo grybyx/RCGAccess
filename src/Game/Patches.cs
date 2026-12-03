@@ -34,6 +34,9 @@ namespace RCGAccess
             Post(h, typeof(UI_CharacterSelectOption), "OnHover", "CharHoverPost");
             Post(h, typeof(UI_FileSelectOption), "OnHover", "FileHoverPost");
             Post(h, typeof(UI_ModeSelectOption), "ToggleHover", "ModeHoverPost");
+            Post(h, typeof(UI_BusStopMenu), "OnEnable", "BusMenuPost");
+            Post(h, typeof(WorldBreakable), "DamageEvent", "BreakablePost");
+            Post(h, typeof(WallCrusher), "StartClosing", "CrusherPost");
             Post(h, typeof(UI_DialogSystem), "ResetCurrentDialog", "DialogPost");
             Post(h, typeof(UI_PortraitDialogSystem), "SetCurrentLineValues", "PortraitPost");
             Post(h, typeof(UI_TutorialSlideIn), "Init", "TutorialPost");
@@ -149,6 +152,43 @@ namespace RCGAccess
             if (title.Length == 0) return value;
             if (value.Length == 0 || string.Equals(title, value, StringComparison.OrdinalIgnoreCase)) return title;
             return title + ", " + value;
+        }
+
+        /// <summary>Hits on quest breakables (Sabu statues, fancy cars): tone and hits left, or "destroyed".</summary>
+        public static void BreakablePost(WorldBreakable __instance, DamageInfo __0)
+        {
+            try
+            {
+                if (__0 == null || !(__0.Attacker is RCG.Player)) return;
+                Transform r = __instance.transform;
+                string kind = null;
+                for (Transform t = r; t != null && kind == null; t = t.parent) kind = Navigator.QuestBreakKind(t.name);
+                if (kind == null) return;
+                int left = __instance.HitsToDie;
+                string name = Loc.T(kind).Split(',')[0];
+                Log.Write("Treffer auf " + __instance.name + ", noch " + left);
+                if (left <= 0)
+                {
+                    Speech.Tone(Snd.Attack, 523, 120, 0, 0.8f, 0, 1047, 0);
+                    if (kind != "car_target") Speech.Say(Loc.T("break_done", name), false); // the game itself says "Fancy car destroyed!"
+                }
+                else
+                {
+                    Speech.Tone(Snd.Attack, 880, 60, 0, 0.7f, 0, 880, 0);
+                    Speech.Say(Loc.T("break_hit", left), true);
+                }
+            }
+            catch (Exception e) { Log.Error("BreakablePost", e); }
+        }
+
+        public static void CrusherPost(WallCrusher __instance)
+        {
+            try { CrusherHelp.OnStartClosing(__instance); } catch (Exception e) { Log.Error("CrusherPost", e); }
+        }
+
+        public static void BusMenuPost(UI_BusStopMenu __instance)
+        {
+            try { BusHelp.OnEnable(__instance); } catch (Exception e) { Log.Error("BusMenuPost", e); }
         }
 
         public static void ModeHoverPost(UI_ModeSelectOption __instance, bool __0)

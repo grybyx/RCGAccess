@@ -218,8 +218,12 @@ namespace RCGAccess
                     {
                         string tn = mb.GetType().Name;
                         if (tn == "PlayableDirector" || tn.IndexOf("Trigger", StringComparison.Ordinal) >= 0 || tn.IndexOf("Timeline", StringComparison.Ordinal) >= 0
-                            || tn.IndexOf("Cinematic", StringComparison.Ordinal) >= 0 || tn.IndexOf("Portrait", StringComparison.Ordinal) >= 0)
+                            || tn.IndexOf("Cinematic", StringComparison.Ordinal) >= 0 || tn.IndexOf("Portrait", StringComparison.Ordinal) >= 0 || tn.StartsWith("Quest_", StringComparison.Ordinal))
+                        {
                             sb.Append("Skript ").Append(tn).Append(" an ").Append(GameInfo.Path(mb.transform)).Append(mb.isActiveAndEnabled ? "" : " (AUS)").Append(" pos ").Append(mb.transform.position.ToString("F2")).Append("\r\n");
+                            if (tn.StartsWith("Quest_", StringComparison.Ordinal))
+                                foreach (Collider qc in mb.GetComponentsInChildren<Collider>(true)) sb.Append("  ").Append(Col(qc)).Append(qc.enabled ? "" : " (AUS)").Append("\r\n");
+                        }
                     }
                     foreach (Pit pit in UnityEngine.Object.FindObjectsOfType<Pit>())
                         foreach (Collider c in pit.GetComponentsInChildren<Collider>())

@@ -236,6 +236,7 @@ namespace RCGAccess
                 gone.Add(kv.Key);
                 EnemyEnitity e = kv.Value;
                 bool defeated = e == null || e.Stamina <= 0 || e.IsDead;
+                if (defeated && e != null && e is BossBaseEntity) Navigator.OnBossDefeated();
                 if (defeated && _known.Contains(kv.Key) && Settings.Radar)
                 {
                     Vector3 lp;

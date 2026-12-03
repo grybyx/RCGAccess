@@ -1,5 +1,53 @@
 RCGAccess – Accessibility mod for River City Girls
-Version 0.4.8
+Version 0.5.5
+
+New in version 0.5.5
+- Shorter navigator announcements: the door comes first, then the goal, e.g. "Door to Skid Row, toward Rear City
+  Streets and Fashion District" instead of "Way to map marker …, first Door to …". With more than two markers:
+  "toward Rear City Streets and 2 more". On entering a room: "Next: …".
+- After a defeated boss the mod forgets the remembered locked doors of that area, because the story usually opens
+  new ways (e.g. the tunnel to Ocean Heights after Abobo). Once, with this version, all remembered locked doors are
+  reset.
+- A passage into the boss fight inside a room is now called "On to the boss fight, walk in" and comes first.
+
+New in version 0.5.4
+- Car crusher: knocking a zombie so that it bounces against a crusher wall (strong attacks, throws) stops the
+  crusher briefly. A bright rising tone confirms it; the tip is announced at the start.
+
+New in version 0.5.3
+- Car crusher (Zombie Crusher quest): when the crusher is fully closed, the game kills you directly; damage
+  protection cannot prevent that. The mod now announces when it starts closing and, at 25, 50, 75 and 90 percent,
+  how many zombies are left (with a warning tone).
+- The switch is now called "Ease boss and quest mechanics". If it is on, the crusher closes three times slower.
+
+New in version 0.5.2
+- Junk Yard, quest "Zombie Crusher": the car crusher is a navigator target ("Car crusher, Zombie Crusher quest");
+  walking in starts the fight.
+- When you get a new quest, the mod writes the room protocol again, so newly switched-on quest objects are in it.
+
+New in version 0.5.1
+- Side quests to destroy things (Sabu statues, Godai's fancy cars): guiding now takes you beside the target on
+  its line (before, you sometimes ended up on top of it) and says "Sabu statue is to your right, on your line.
+  Hit it with X". If the target stands higher up, it says how high and that you need to jump.
+- Every hit on a statue or car gives a bright tone and "Hit, 3 left"; when it breaks a double tone and "Sabu statue
+  destroyed!".
+- Godai's fancy cars are navigator targets ("Fancy car, breakable, Godai's side quest").
+
+New in version 0.5.0
+- Navigator, map markers: the marker in the furthest area counts as the story goal and comes first (e.g. Skid Row
+  in Downtown); markers in earlier areas (e.g. Fashion District, a side quest) come further down. "Toward the
+  quest" on entering a room now names the story goal.
+- Bus stops are navigator targets ("Bus stop", hold X). If the story goal lies in another area, the entry says e.g.
+  "Bus stop, the bus to Transit Station takes you to map marker Skid Row" and comes first.
+- Bus menu: for every stop it says which map marker lies in its area.
+
+New in version 0.4.9
+- Bus stop: the destination menu is spoken. On opening: where you are and which stops the stick reaches
+  ("Next: left Mall Entrance, right City Streets"). While choosing: name, price (or "too expensive"), "map marker"
+  if a marker lies there, and the next stops. A travels, B cancels.
+- Navigator: several map markers through the same exit now share one entry ("Way to map marker Skid Row and
+  Fashion District, first Door to Junk Yard") instead of three equal entries. Markers in the current area come
+  first, markers in other areas further down.
 
 New in version 0.4.8
 - Mode select: the name of every option is now reliably read too ("Difficulty, Normal" instead of only "Normal").

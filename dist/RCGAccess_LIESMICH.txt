@@ -1,5 +1,56 @@
 RCGAccess – Zugänglichkeits-Mod für River City Girls
-Version 0.4.8
+Version 0.5.5
+
+Neu in Version 0.5.5
+- Kürzere Navigator-Ansagen: Die Tür kommt zuerst, dann das Ziel, z. B. "Tür nach Pennerviertel, Richtung Hintere
+  Stadtstraßen und Modeviertel" statt "Weg zur Kartenmarkierung …, zuerst Tür nach …". Bei mehr als zwei
+  Markierungen: "Richtung Hintere Stadtstraßen und 2 weitere". Beim Betreten eines Raums: "Weiter: …".
+- Nach einem besiegten Boss vergisst der Mod die gemerkten verschlossenen Türen dieses Gebiets, weil die Geschichte
+  meist neue Wege öffnet (z. B. den Tunnel nach Ocean Heights nach Abobo). Einmalig werden mit dieser Version alle
+  gemerkten verschlossenen Türen zurückgesetzt.
+- Ein Durchgang zum Bosskampf innerhalb eines Raums heißt jetzt "Weiter zum Bosskampf, hineinlaufen" und steht oben.
+
+Neu in Version 0.5.4
+- Schrottpresse: Schlägst du einen Zombie so, dass er gegen eine Wand der Presse prallt (starke Angriffe, Würfe),
+  hält die Presse kurz an. Ein heller, aufsteigender Ton bestätigt das; der Tipp wird beim Start angesagt.
+
+Neu in Version 0.5.3
+- Schrottpresse (Aufgabe Zombie Crusher): Ist die Presse ganz zu, tötet das Spiel dich direkt; Schutz vor Schaden
+  kann das nicht verhindern. Der Mod sagt jetzt an, wann sie sich zu schließen beginnt, und bei 25, 50, 75 und 90
+  Prozent, wie viele Zombies noch fehlen (mit Warnton).
+- Der Schalter heißt jetzt "Boss- und Aufgaben-Mechaniken erleichtern". Ist er an, schließt sich die Presse
+  dreimal langsamer.
+
+Neu in Version 0.5.2
+- Schrottplatz, Aufgabe "Zombie Crusher": Die Schrottpresse ist ein Navigator-Ziel ("Schrottpresse, Aufgabe
+  Zombie Crusher"); Hineinlaufen startet den Kampf.
+- Bekommst du eine neue Aufgabe, schreibt der Mod das Raumprotokoll neu, damit neu eingeschaltete Aufgabenobjekte
+  darin stehen.
+
+Neu in Version 0.5.1
+- Nebenaufgaben zum Zerstören (Sabu-Statuen, Godais schicke Autos): Das Hinführen bringt dich jetzt neben das
+  Ziel auf seine Linie (vorher landetest du teils obendrauf) und sagt "Sabu-Statue ist rechts von dir, auf deiner
+  Linie. Schlage mit X zu". Steht das Ziel erhöht, sagt es, wie hoch, und dass du springen musst.
+- Jeder Treffer auf eine Statue oder ein Auto gibt einen hellen Ton und "Treffer, noch 3"; beim Zerbrechen ein
+  Doppelton und "Sabu-Statue zerstört!".
+- Godais schicke Autos stehen als Ziele im Navigator ("Schickes Auto, zerstörbar, Nebenaufgabe von Godai").
+
+Neu in Version 0.5.0
+- Navigator, Kartenmarkierungen: Die Markierung im am weitesten fortgeschrittenen Gebiet gilt als Story-Ziel und
+  steht ganz oben (z. B. Pennerviertel in Downtown); Markierungen in früheren Gebieten (z. B. Modeviertel, eine
+  Nebenaufgabe) stehen weiter hinten. "Richtung Quest" beim Betreten eines Raums nennt jetzt das Story-Ziel.
+- Bushaltestellen sind Navigator-Ziele ("Bushaltestelle", X halten). Liegt das Story-Ziel in einem anderen Gebiet,
+  heißt der Eintrag z. B. "Bushaltestelle, Bus nach Bahnhof bringt dich zur Kartenmarkierung Pennerviertel" und
+  steht oben.
+- Bus-Menü: Bei jeder Haltestelle wird gesagt, welche Kartenmarkierung in ihrem Gebiet liegt.
+
+Neu in Version 0.4.9
+- Bushaltestelle: Das Fahrtziel-Menü wird gesprochen. Beim Öffnen: wo du bist und welche Haltestellen der Stick
+  erreicht ("Weiter: links Mall Entrance, rechts City Streets"). Beim Wählen: Name, Preis (oder "zu teuer"),
+  "Kartenmarkierung", wenn dort eine Markierung liegt, und die nächsten Haltestellen. A fährt, B bricht ab.
+- Navigator: Mehrere Kartenmarkierungen über denselben Ausgang stehen jetzt in einem Eintrag ("Weg zur
+  Kartenmarkierung Skid Row und Fashion District, zuerst Tür nach Junk Yard") statt drei gleicher Einträge.
+  Markierungen im aktuellen Gebiet stehen vorne, Markierungen in anderen Gebieten weiter hinten.
 
 Neu in Version 0.4.8
 - Modusauswahl: Der Name jeder Option wird jetzt sicher mitgelesen ("Schwierigkeit, Normal" statt nur "Normal").
