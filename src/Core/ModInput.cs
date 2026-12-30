@@ -143,6 +143,8 @@ namespace RCGAccess
         public static bool PadDown(Pad b) { return (_btn & (ushort)b) != 0 && (_prevBtn & (ushort)b) == 0; }
         public static bool PadHeld(Pad b) { return (_btn & (ushort)b) != 0; }
         public static bool AnyPadButton() { return _btn != 0 || _lt > 0.5f || _rt > 0.5f; }
+        public static bool AnyPadDown() { return (_btn & ~_prevBtn) != 0 || TriggerDown(true) || TriggerDown(false); }
+        public static bool TriggerHeld(bool left) { return left ? _lt > 0.5f : _rt > 0.5f; }
         public static bool TriggerDown(bool left)
         {
             return left ? (_lt > 0.6f && _ltPrev <= 0.6f) : (_rt > 0.6f && _rtPrev <= 0.6f);

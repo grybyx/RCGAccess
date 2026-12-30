@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -11,11 +11,12 @@ using UnityEngine.Video;
 namespace RCGAccess
 {
     /// <summary>Spoken mod menu (F11). Shown before the game on first start.</summary>
-    public static class ModMenu
+    public static partial class ModMenu
     {
         private abstract class Entry
         {
             public string Key;
+            public string Title, Help;   // ready texts instead of the key (questions of the scene description)
             public Action Sample; // example of the sound this entry is about, played after the entry is read
             public abstract string Value();
             public virtual void Change(int dir) { }
@@ -87,11 +88,6 @@ namespace RCGAccess
         private static bool _closing;
         private static bool _firstStart;
         private static Dictionary<string, object> _snapshot;
-        private static float _savedTimeScale = 1f;
-        private static readonly List<KeyValuePair<ControllerMap, bool>> _maps = new List<KeyValuePair<ControllerMap, bool>>();
-        private static readonly List<VideoPlayer> _videos = new List<VideoPlayer>();
-        private static EventSystem _eventSystem;
-        private static bool _eventSystemWasEnabled;
         private static float _openedAt;
 
         public static bool IsOpen { get { return _open; } }
@@ -135,6 +131,14 @@ namespace RCGAccess
             Add(texts, "m_chatter", () => Settings.Chatter, v => Settings.Chatter = v);
             Add(texts, "m_hints", () => Settings.Hints, v => Settings.Hints = v);
             Add(texts, "m_room", () => Settings.RoomAnnounce, v => Settings.RoomAnnounce = v);
+            Add(texts, "m_movies", () => Settings.MovieDescriptions, v => Settings.MovieDescriptions = v);
+            texts.Add(new Choice
+            {
+                Key = "m_controls",
+                Options = delegate { return new List<string> { Loc.T("off"), Loc.T("controls_once"), Loc.T("controls_always") }; },
+                Get = delegate { return Settings.ControlsAnnounce; },
+                Set = delegate (int v) { Settings.ControlsAnnounce = v; }
+            });
             Add(texts, "m_pickupspeak", () => Settings.PickupSpeak, v => Settings.PickupSpeak = v, delegate { Samples.Pickup(0); });
             Vol(texts, "m_vol_pickup", () => Settings.PickupVolume, v => Settings.PickupVolume = v, delegate { Samples.Pickup(0); });
             Add(texts, "m_moneyspeak", () => Settings.MoneySpeak, v => Settings.MoneySpeak = v);
@@ -151,6 +155,7 @@ namespace RCGAccess
             });
             Add(fight, "m_linetone", () => Settings.LineTone, v => Settings.LineTone = v, delegate { Samples.Line(0); });
             Vol(fight, "m_vol_line", () => Settings.LineVolume, v => Settings.LineVolume = v, delegate { Samples.LineHigh(0); });
+            Add(fight, "m_reachtone", () => Settings.ReachTone, v => Settings.ReachTone = v, delegate { Samples.Reach(0); });
             Add(fight, "m_radarheight", () => Settings.RadarHeight, v => Settings.RadarHeight = v, delegate
             {
                 float kv = Settings.KnockVolume / 100f;
@@ -187,13 +192,9 @@ namespace RCGAccess
                 Get = delegate { return Settings.EnemyCountButton; },
                 Set = delegate (int v) { Settings.EnemyCountButton = v; }
             });
-            fight.Add(new Choice
-            {
-                Key = "m_damage",
-                Options = delegate { return new List<string> { Loc.T("off"), Loc.T("dmg_half"), Loc.T("dmg_none") }; },
-                Get = delegate { return Settings.DamageHelp; },
-                Set = delegate (int v) { Settings.DamageHelp = v; }
-            });
+            Add(fight, "m_invulnerable", () => Settings.Invulnerable, v => Settings.Invulnerable = v);
+            Add(fight, "m_halfdamage", () => Settings.HalfDamage, v => Settings.HalfDamage = v);
+            Add(fight, "m_keepalive", () => Settings.KeepAlive, v => Settings.KeepAlive = v);
             fight.Add(new Choice
             {
                 Key = "m_bossdmg",
@@ -201,7 +202,9 @@ namespace RCGAccess
                 Get = delegate { return Settings.BossDamage; },
                 Set = delegate (int v) { Settings.BossDamage = v; }
             });
-            Add(fight, "m_bossassist", () => Settings.BossAssist, v => Settings.BossAssist = v);
+            Add(fight, "m_easehibari", () => Settings.EaseHibari, v => Settings.EaseHibari = v);
+            Add(fight, "m_easenoize", () => Settings.EaseNoize, v => Settings.EaseNoize = v);
+            Add(fight, "m_easecrusher", () => Settings.EaseCrusher, v => Settings.EaseCrusher = v);
 
             List<Entry> nav = new List<Entry>();
             Add(nav, "m_padkeys", () => Settings.PadKeys, v => Settings.PadKeys = v);
@@ -251,6 +254,8 @@ namespace RCGAccess
             _root.Add(Sub("m_sub_nav", nav));
             _root.Add(Sub("m_sub_sound", sound));
             _root.Add(Sub("m_sub_more", more));
+            BuildScene();
+            _root.Add(new ActionEntry { Key = "m_saycontrols", Run = delegate { Speech.Say(Controls.Text(), true); } });
             _root.Add(new ActionEntry { Key = "m_donation", Run = delegate { OpenUrl("https://buymeacoffee.com/blindretrogamer/", Loc.T("m_donation")); } });
             _root.Add(new ActionEntry { Key = "m_grybyx", Run = delegate { OpenUrl("https://github.com/grybyx/", Loc.T("m_grybyx")); } });
             _root.Add(new ActionEntry { Key = "m_save", Run = delegate { Close(true); } });
@@ -293,7 +298,7 @@ namespace RCGAccess
             _stack.Add(new KeyValuePair<List<Entry>, int>(_entries, _index));
             _entries = m.Children;
             _index = 0;
-            Speech.Say(Loc.T(m.Key), true);
+            Speech.Say(m.Title ?? Loc.T(m.Key), true);
             SpeakEntry(false);
         }
 
@@ -412,10 +417,11 @@ namespace RCGAccess
             _open = true;
             _closing = false;
             _openedAt = Time.realtimeSinceStartup;
-            SuspendGame();
+            Freeze.Begin();
             string intro = Loc.T(firstStart ? (Settings.MenuVersion > 0 ? "menu_updated" : "menu_first") : "menu_open");
             Speech.Say(intro, true);
             SpeakEntry(false);
+            if (!firstStart && Scene.UpdateId != null) OfferSceneUpdate(false);
             Log.Write("Mod-Menue geoeffnet" + (firstStart ? " (Erststart)" : ""));
         }
 
@@ -437,62 +443,21 @@ namespace RCGAccess
         {
             _open = false;
             _closing = false;
-            ResumeGame();
-        }
-
-        private static void SuspendGame()
-        {
-            try { _savedTimeScale = Time.timeScale; Time.timeScale = 0f; } catch { }
-            _maps.Clear();
-            try
-            {
-                if (ReInput.isReady)
-                {
-                    foreach (Player p in ReInput.players.GetPlayers(true))
-                        foreach (ControllerMap m in p.controllers.maps.GetAllMaps())
-                        {
-                            _maps.Add(new KeyValuePair<ControllerMap, bool>(m, m.enabled));
-                            m.enabled = false;
-                        }
-                }
-            }
-            catch (Exception e) { Log.Error("SuspendGame.Rewired", e); }
-            try
-            {
-                _eventSystem = EventSystem.current;
-                if (_eventSystem != null) { _eventSystemWasEnabled = _eventSystem.enabled; _eventSystem.enabled = false; }
-            }
-            catch { }
-            _videos.Clear();
-            try
-            {
-                foreach (VideoPlayer v in UnityEngine.Object.FindObjectsOfType<VideoPlayer>())
-                    if (v.isPlaying) { v.Pause(); _videos.Add(v); }
-            }
-            catch { }
-            Speech.SetGamePaused(true);
-        }
-
-        private static void ResumeGame()
-        {
-            try { Time.timeScale = _savedTimeScale; } catch { }
-            foreach (KeyValuePair<ControllerMap, bool> kv in _maps)
-            {
-                try { if (kv.Key != null) kv.Key.enabled = kv.Value; } catch { }
-            }
-            _maps.Clear();
-            try { if (_eventSystem != null) _eventSystem.enabled = _eventSystemWasEnabled; } catch { }
-            foreach (VideoPlayer v in _videos) try { if (v != null) v.Play(); } catch { }
-            _videos.Clear();
-            Speech.SetGamePaused(false);
+            Freeze.End();
         }
 
         // ---------------- input ----------------
         private static string EntryName(Entry e)
         {
+            if (e.Title != null) return e.Title;
             if (e is SubMenu) return Loc.T(e.Key) + ", " + Loc.T("submenu");
             if (e.Key == "m_voice") return Loc.T("m_voice", LanguageName(Speech.VoiceLcid() & 0x3FF));
             return Loc.T(e.Key);
+        }
+
+        private static string HelpOf(Entry e)
+        {
+            return e.Help != null ? e.Help : e.Key != null ? Loc.TryT(e.Key + "_help") : null;
         }
 
         private static void SpeakEntry(bool interrupt)
@@ -514,9 +479,11 @@ namespace RCGAccess
                 return;
             }
             // keep the game frozen even if something else changed it
-            if (Time.timeScale != 0f) { _savedTimeScale = Time.timeScale; Time.timeScale = 0f; }
+            Freeze.Hold();
             if (Time.realtimeSinceStartup - _openedAt < 0.25f) return;
             UpdateSample();
+
+            if (ModInput.Alt()) return; // Alt+F4 and Alt+Tab belong to Windows
 
             int mv = ModInput.MenuMove();
             if (mv == -1 || mv == 1)
@@ -528,7 +495,8 @@ namespace RCGAccess
             else if (mv == -2 || mv == 2)
             {
                 Entry e = _entries[_index];
-                if (!e.IsAction)
+                if (e is StateEntry) e.Activate();
+                else if (!e.IsAction)
                 {
                     e.Change(mv > 0 ? 1 : -1);
                     Speech.MenuClick();
@@ -545,7 +513,7 @@ namespace RCGAccess
             else if (ModInput.Key(KeyCode.F1) || ModInput.PadDown(Pad.Y))
             {
                 Entry e = _entries[_index];
-                string help = Loc.T(e.Key + "_help");
+                string help = HelpOf(e) ?? Loc.T("no_help");
                 if (e.Key == "m_countbtn" || e.Key == "m_padkeys") help += " " + Bindings.UsageNote();
                 Speech.Say(help, true);
             }
@@ -553,7 +521,7 @@ namespace RCGAccess
             {
                 if (!Back()) Close(false);
             }
-            else if (ModInput.Key(KeyCode.F11) || ModInput.PadDown(Pad.Start))
+            else if (ModInput.KeyPlain(KeyCode.F11) || ModInput.PadDown(Pad.Start))
             {
                 Close(true);
             }
@@ -635,7 +603,7 @@ namespace RCGAccess
                 GUI.Label(new Rect(x, y, w * 0.45f, 48f * k), "RCGAccess " + Mod.Version, _stTitle);
                 List<string> path = new List<string>();
                 foreach (KeyValuePair<List<Entry>, int> kv in _stack)
-                    if (kv.Value >= 0 && kv.Value < kv.Key.Count) path.Add(Loc.T(kv.Key[kv.Value].Key));
+                    if (kv.Value >= 0 && kv.Value < kv.Key.Count) path.Add(kv.Key[kv.Value].Title ?? Loc.T(kv.Key[kv.Value].Key));
                 string where = path.Count > 0 ? string.Join(" › ", path.ToArray()) : Loc.T("view_main");
                 GUI.Label(new Rect(x + w * 0.45f, y, w * 0.55f, 48f * k), where + "   " + Loc.T("pos", _index + 1, _entries.Count), _stPath);
                 y += 56f * k;
@@ -644,7 +612,7 @@ namespace RCGAccess
 
                 // help text of the selected entry (measured first so the list knows its room)
                 Entry cur = _entries[_index];
-                string help = cur is SubMenu ? null : Loc.TryT(cur.Key + "_help");
+                string help = HelpOf(cur);
                 if (help != null && (cur.Key == "m_countbtn" || cur.Key == "m_padkeys")) help += " " + Bindings.UsageNote();
                 float keysH = 58f * k;
                 float helpH = help != null ? Mathf.Min(_stHelp.CalcHeight(new GUIContent(help), w), 190f * k) : 0f;
@@ -660,7 +628,7 @@ namespace RCGAccess
                     bool sel = i == _index;
                     Rect r = new Rect(x, y + (i - first) * rowH, w, rowH - 4f * k);
                     if (sel) GUI.DrawTexture(r, _texSel);
-                    string name = e is SubMenu ? Loc.T(e.Key) + "  ›" : e.Key == "m_voice" ? Loc.T("m_voice", LanguageName(Speech.VoiceLcid() & 0x3FF)) : Loc.T(e.Key);
+                    string name = e.Title != null ? e.Title : e is SubMenu ? Loc.T(e.Key) + "  ›" : e.Key == "m_voice" ? Loc.T("m_voice", LanguageName(Speech.VoiceLcid() & 0x3FF)) : Loc.T(e.Key);
                     string val = "";
                     try { val = e.Value(); } catch { }
                     Rect rn = new Rect(r.x + 14f * k, r.y, r.width * (val.Length > 0 ? 0.6f : 1f) - 14f * k, r.height);

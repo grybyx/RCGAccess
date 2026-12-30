@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace RCGAccess
 {
     /// <summary>Mod texts in German and English. Game languages other than German use English mod texts.</summary>
-    public static class Loc
+    public static partial class Loc
     {
         private static readonly Dictionary<string, string[]> _t = new Dictionary<string, string[]>();
 
@@ -41,6 +41,7 @@ namespace RCGAccess
 
         static Loc()
         {
+            AddNew();
             A("start", "RCGAccess {0} geladen.", "RCGAccess {0} loaded.");
             A("on", "an", "on");
             A("off", "aus", "off");
@@ -352,18 +353,12 @@ namespace RCGAccess
             A("cont_quit", "Beenden", "Quit");
             A("map_marks", "Kartenmarkierung: {0}", "Map marker: {0}");
             A("mark_here", "Die Kartenmarkierung ist in diesem Raum.", "The map marker is in this room.");
-            A("m_damage", "Schutz vor Schaden", "Damage protection");
-            A("m_damage_help", "Aus: normaler Schaden. Halber Schaden: jeder Treffer kostet nur die Hälfte. Unverwundbar: Treffer kosten keine Gesundheit, Stürze in Gruben auch nicht. Treffer hörst du trotzdem, bei Unverwundbar etwas leiser.", "Off: normal damage. Half damage: every hit costs only half. Invulnerable: hits and falls cost no health. You still hear hits, a bit softer when invulnerable.");
-            A("dmg_half", "halber Schaden", "half damage");
-            A("dmg_none", "unverwundbar", "invulnerable");
             A("m_bossdmg", "Schaden an Bossen", "Damage to bosses");
             A("m_bossdmg_help", "Wie stark deine Treffer Bosse verletzen. Ein Treffer pro Phase: jeder Treffer bringt den Boss in seine nächste Kampfphase, nach zwei bis vier Treffern ist er besiegt. Mehr geht nicht, weil das Spiel die Phasen fest vorgibt.", "How much your hits hurt bosses. One hit per phase: every hit sends the boss into its next fight phase; two to four hits defeat it. The game fixes the phases, so this is the most possible.");
             A("bossdmg_0", "normal", "normal");
             A("bossdmg_1", "doppelt", "double");
             A("bossdmg_2", "vierfach", "fourfold");
             A("bossdmg_3", "ein Treffer pro Phase", "one hit per phase");
-            A("m_bossassist", "Boss- und Aufgaben-Mechaniken erleichtern", "Ease boss and quest mechanics");
-            A("m_bossassist_help", "Besondere Boss- und Aufgaben-Mechaniken werden leichter. Bei Hibari trifft die Zielnadel sie immer, egal wo du stehst; danach fällt sie und bleibt 6 Sekunden länger benommen. Die Schrottpresse auf dem Schrottplatz schließt sich dreimal langsamer.", "Special boss and quest mechanics get easier. With Hibari, the homing needle always hits her, wherever you stand; then she falls and stays stunned 6 seconds longer. The car crusher in the Junk Yard closes three times slower.");
             A("needle_assist", "Erleichterung an: Die Nadel trifft sie von selbst. Danach ist sie benommen.", "Assist on: the needle hits her by itself. Then she is stunned.");
             A("boss_target", "{0}, benommen, jetzt angreifen", "{0}, stunned, attack now");
             A("hint_boss", "Jetzt angreifen!", "Attack now!");

@@ -102,7 +102,7 @@ namespace RCGAccess
         {
             get
             {
-                if (ModMenu.IsOpen) return true;
+                if (ModMenu.IsOpen || Freeze.On) return true;
                 if (GameState.CurrentState != GameStates.Playing) return true;
                 if (Time.timeScale < 0.01f) return true;
                 if (PortraitPlaying || PhoneOpen) return true;

@@ -27,7 +27,20 @@ namespace RCGAccess
         private static readonly object _lock = new object();
 
         public static bool Running { get { return _proc != null && _in != null; } }
-        public static bool IsSpeaking { get { return _speaking; } }
+        /// <summary>The server reports when speaking ends. If that report is missing (some screen readers and voices), the
+        /// status counts as over 2 seconds after the estimated end of the text.</summary>
+        public static bool IsSpeaking { get { return _speaking && Time.realtimeSinceStartup < _speechEnd + 2f; } }
+        private static float _speechEnd;
+
+        private static void Estimate(string text, bool interrupt)
+        {
+            float now = Time.realtimeSinceStartup;
+            float slow = Settings.Rate < 0 ? 1f - Settings.Rate * 0.12f : 1f;
+            _speechEnd = (interrupt || _speechEnd < now ? now : _speechEnd) + 0.25f + 0.07f * slow * text.Length;
+        }
+
+        /// <summary>Current lowering of the game sound (1 = full), also for sounds outside FMOD.</summary>
+        public static float Duck { get { return _duck; } }
 
         /// <summary>Speech output of the running server: 0 OneCore, 1 SAPI, 2 screen reader (Settings.SpeechEngine).</summary>
         private static int _runningEngine = -1;
@@ -139,9 +152,39 @@ namespace RCGAccess
             if (string.IsNullOrEmpty(text)) return;
             text = text.Trim();
             if (text.Length == 0) return;
+            if (_foreign) { _foreign = false; ApplyLanguage(true); }
+            Estimate(text, interrupt);
             LastText = text;
             Log.Write("Sage" + (interrupt ? "" : " (angehaengt)") + ": " + text);
             Send("S|" + (interrupt ? "i" : "q") + "|" + B64(text));
+        }
+
+        private static bool _foreign;
+
+        /// <summary>Reads a long English text (license) with an English voice; the next announcement switches back.</summary>
+        public static void ReadEnglish(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            Send("X");
+            if ((VoiceLcid() & 0x3FF) != 0x09)
+            {
+                Config("voice", PreferredVoice(0x09));
+                Config("lang", "409");
+                _foreign = true;
+            }
+            bool first = true;
+            StringBuilder part = new StringBuilder();
+            foreach (string raw in text.Replace("\r", "").Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length > 0) part.Append(line).Append(' ');
+                if (part.Length == 0 || (line.Length > 0 && part.Length < 700)) continue;
+                Estimate(part.ToString(), first);
+                Send("S|" + (first ? "i" : "q") + "|" + B64(part.ToString()));
+                first = false;
+                part.Length = 0;
+            }
+            if (part.Length > 0) { Estimate(part.ToString(), first); Send("S|" + (first ? "i" : "q") + "|" + B64(part.ToString())); }
         }
 
         public static void Say(string text) { Say(text, true); }
@@ -150,6 +193,7 @@ namespace RCGAccess
         public static void Stop()
         {
             Send("X");
+            _speechEnd = 0f;
         }
 
         public static void Repeat()
@@ -246,7 +290,7 @@ namespace RCGAccess
             if (notice != null) { _pendingNotice = null; Say(notice, false); }
             ApplyLanguage(false);
             float target = 1f;
-            bool duck = (Settings.DuckSpeech && _speaking) || (Settings.DuckTones && Time.realtimeSinceStartup < _toneUntil);
+            bool duck = (Settings.DuckSpeech && IsSpeaking) || (Settings.DuckTones && Time.realtimeSinceStartup < _toneUntil);
             if (duck) target = Mathf.Clamp01(Settings.DuckLevel / 100f);
             float dt = Time.unscaledDeltaTime;
             if (_duck > target) _duck = Mathf.Max(target, _duck - dt * 4f);

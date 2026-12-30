@@ -182,6 +182,7 @@ namespace RCGAccess
             if (b != null && !string.IsNullOrEmpty(b._BossNameOverride)) return b._BossNameOverride;
             string cls = e.ClassName;
             if (string.IsNullOrEmpty(cls)) cls = e.name;
+            if (e.name.IndexOf("RedHair", StringComparison.OrdinalIgnoreCase) >= 0) return Loc.T("enemy_snitch"); // side quest "Who is the Snitch"
             string key = "enemy_" + cls.ToLower().Replace(" ", "");
             string t = Loc.TryT(key);
             if (t != null) return t;
@@ -340,11 +341,30 @@ namespace RCGAccess
         /// <summary>Depth difference within which an enemy counts as "on your line" (your attacks can reach it).</summary>
         public const float LineDepth = 0.35f;
 
-        public const float LowPitch = 220f, HighPitch = 740f;
+        public const float LowPitch = 220f, HighPitch = 740f, ReachPitch = 1100f;
+
+        /// <summary>True when the player looks toward this side.</summary>
+        private static bool Facing(float dx)
+        {
+            if (Mathf.Abs(dx) < 0.15f) return true;
+            try
+            {
+                RCG.Player p = GameInfo.Player;
+                return p == null || p.Facing == null || p.Facing.FacingSign > 0 == dx > 0;
+            }
+            catch { return true; }
+        }
 
         private static void Knock(float dx, float dz, float hp, bool boss, bool armed)
         {
             bool line = Settings.LineTone && Mathf.Abs(dz) <= LineDepth;
+            // third step: on your line, within the learned reach and in front of you = a hit lands now
+            if (line && Settings.ReachTone && Reach > 0f && Mathf.Abs(dx) <= Reach && Facing(dx))
+            {
+                float rv = (0.4f + 0.6f * Mathf.Clamp01(hp)) * Settings.KnockVolume / 100f * Settings.LineVolume / 100f;
+                Speech.RawTone(ReachPitch, 30, StrongPan(dx), rv * 0.8f, armed ? 1 : 0, ReachPitch, 0);
+                return;
+            }
             float pitch = line ? HighPitch : LowPitch;
             // optional: off the line slightly higher when the enemy is further up, lower when further down
             if (!line && Settings.RadarHeight && Mathf.Abs(dz) > LineDepth) pitch *= dz > 0 ? 1.22f : 0.8f;
@@ -663,16 +683,46 @@ namespace RCGAccess
             float now = Time.realtimeSinceStartup;
             if (now - _hitToneAt < 0.15f) return;
             _hitToneAt = now;
-            if (Settings.DamageHelp == 2) Speech.Tone(Snd.Health, 180, 90, 0, 0.6f, 1, 150, 0);   // blocked hit: softer
+            if (Settings.Invulnerable) Speech.Tone(Snd.Health, 180, 90, 0, 0.6f, 1, 150, 0);   // blocked hit: softer
             else Speech.Tone(Snd.Health, 180, 140, 0, 0.8f, 2, 120, 0);
         }
 
+        private static float _keptSaidAt = -60f;
+
+        /// <summary>"Health never below 1" just saved the player.</summary>
+        public static void OnKeptAlive()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (now - _keptSaidAt < 8f) return;
+            _keptSaidAt = now;
+            Speech.Tone(Snd.Health, 262, 120, 0, 0.8f, 1, 196, 0);
+            Speech.Say(Loc.T("kept_alive"), true);
+        }
+
         private static float _maxHitDz;
+        private static readonly List<float> _reach = new List<float>();
+
+        /// <summary>Learned reach in meters: 80 percent of the player's hits landed within it. 0 until 15 hits are known.</summary>
+        public static float Reach { get { return Settings.HitReach / 100f; } }
 
         /// <summary>A hit of player 1 on an enemy (for statistics of the line range).</summary>
         public static void OnPlayerHitEnemy(RCG.Player p, EnemyEnitity e)
         {
             float dz = Mathf.Abs(e.transform.position.z - p.transform.position.z);
+            // reach for the radar's third tone; far hits (thrown weapons, dash attacks) do not count
+            float dx = Mathf.Abs(e.transform.position.x - p.transform.position.x);
+            if (dx < 3f && !(e is BossBaseEntity))
+            {
+                _reach.Add(dx);
+                if (_reach.Count > 80) _reach.RemoveAt(0);
+                if (_reach.Count >= 15 && _reach.Count % 5 == 0)
+                {
+                    List<float> o = new List<float>(_reach);
+                    o.Sort();
+                    int cm = Mathf.RoundToInt(Mathf.Clamp(o[(int)(o.Count * 0.8f)], 0.5f, 2f) * 100f);
+                    if (Mathf.Abs(cm - Settings.HitReach) >= 5) { Settings.HitReach = cm; Log.Write("Reichweite gelernt: " + cm + " cm aus " + o.Count + " Treffern"); }
+                }
+            }
             if (dz > _maxHitDz) { _maxHitDz = dz; Log.Write("Groesster Tiefenabstand bei Treffer bisher: " + dz.ToString("F2")); }
         }
 

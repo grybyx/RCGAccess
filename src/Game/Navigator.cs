@@ -300,6 +300,9 @@ namespace RCGAccess
                     if (!d.isActiveAndEnabled) continue;
                     DoorData dd = d.DoorData;
                     if (string.IsNullOrEmpty(dd.ToScene)) continue;
+                    // City Streets: the secret passage from Uptown comes out high above the street, there is no way back up
+                    if (World.Canon(dd.ToScene) == "world_3_backalley" && World.Canon(GameInfo.SceneName) == "world_4_citystreets1")
+                    { LogOnce("Tuer nur von oben erreichbar, uebergangen: " + d.name); continue; }
                     Target t = new Target();
                     t.Kind = Kind.Exit;
                     t.Obj = d;
@@ -313,10 +316,10 @@ namespace RCGAccess
                     try { t.Seen = PlayerGlobalInventory.instance == null || PlayerGlobalInventory.instance.HaveYouSeenScene(dd.ToScene); } catch { }
                     t.Name = Loc.T(t.IsEdge ? "exit_to" : "door_to", GameInfo.RoomName(dd.ToScene), Loc.T("edir_" + dd.DoorEnterDirection.ToString().ToLower()));
                     if (d.GetComponent<DoorTrigger>() != null && t.Trigger == null) { t.Trigger = d.GetComponent<Collider>(); t.IsEdge = true; }
-                    if (string.Equals(dd.ToScene, GameInfo.SceneName, StringComparison.OrdinalIgnoreCase))
+                    if (World.Canon(dd.ToScene) == World.Canon(GameInfo.SceneName))
                     {
                         // a trigger into the same room's next part, e.g. "ToBossFight" in the abandoned subway
-                        bool boss = d.name.IndexOf("Boss", StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool boss = d.name.IndexOf("Boss", StringComparison.OrdinalIgnoreCase) >= 0 || d.name.IndexOf("Fight", StringComparison.OrdinalIgnoreCase) >= 0;
                         t.Name = Loc.T(boss ? "boss_fight_on" : "pass_on");
                         t.BossWay = boss;
                         t.Seen = false;
@@ -411,6 +414,13 @@ namespace RCGAccess
         /// <summary>Areas that start something when you walk into them: a dialog (PortraitSceneTrigger) or a quest item.</summary>
         private static readonly System.Reflection.FieldInfo _crusherTrigger = typeof(Quest_Zombie_CarCrusher_Walls).GetField("_triggerCollider", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
+        // room|end of the trigger's name
+        private static readonly string[] StoryTalks =
+        {
+            "world_3_sweatshop|_045", "world_3_shoppingfashion|_048", "world_4_skidrow|_064", "world_4_skidrow|_071",
+            "world_5_beachstorefront|_77", "world_5_piersboats|_79", "world_5_fishmarket|_85", "world_6_floor8|PassiveDialogVolume", "world_6_floor50|_111",
+        };
+
         private static void AddQuestAreas()
         {
             HashSet<Collider> seen = new HashSet<Collider>();
@@ -430,6 +440,17 @@ namespace RCGAccess
                 if (c == null || !c.enabled || !seen.Add(c)) continue;
                 _targets.Add(new Target { Kind = Kind.Thing, Obj = q, Trigger = c, Area = c, Name = Loc.T("crusher_area"), Hint = " " + Loc.T("hint_crusher") });
                 LogOnce("Schrottpresse: " + GameInfo.Path(c.transform) + " " + c.bounds.min.ToString("F2") + " bis " + c.bounds.max.ToString("F2"));
+            }
+            // short talks between the girls that move the story on (e.g. on arrival in Ocean Heights)
+            string room = World.Canon(GameInfo.SceneName);
+            foreach (PassiveSceneTrigger t in UnityEngine.Object.FindObjectsOfType<PassiveSceneTrigger>())
+            {
+                string pn = t.transform.parent != null ? t.transform.parent.name : t.name;
+                foreach (string st in StoryTalks)
+                {
+                    int bar = st.IndexOf('|');
+                    if (room == st.Substring(0, bar) && pn.EndsWith(st.Substring(bar + 1), StringComparison.Ordinal)) { list.Add(t); break; }
+                }
             }
             foreach (MonoBehaviour mb in list)
             {
@@ -462,7 +483,7 @@ namespace RCGAccess
                 foreach (Target t in _targets) if (t.Obj != null && t.Obj.transform == r) { dup = true; break; }
                 if (dup) continue;
                 Collider c = d.GetComponent<Collider>();
-                _targets.Add(new Target { Kind = Kind.Thing, Obj = r, Hit = c, Name = Loc.T(kind), Hint = " " + Loc.T(kind == "car_target" ? "hint_car" : "hint_sabu") });
+                _targets.Add(new Target { Kind = Kind.Thing, Obj = r, Hit = c, Name = Loc.T(kind), Hint = " " + Loc.T(kind == "car_target" ? "hint_car" : kind == "mayor_target" ? "hint_mayor" : "hint_sabu") });
             }
         }
 
@@ -478,6 +499,7 @@ namespace RCGAccess
         {
             if (name.IndexOf("Sabu", StringComparison.OrdinalIgnoreCase) >= 0) return "sabu_statue";
             if (name.IndexOf("FancyCar", StringComparison.OrdinalIgnoreCase) >= 0) return "car_target";
+            if (name.IndexOf("MayorStatue", StringComparison.OrdinalIgnoreCase) >= 0) return "mayor_target";
             return null;
         }
 
@@ -533,12 +555,16 @@ namespace RCGAccess
         public static bool DoorLocked(Door d)
         {
             if (d == null) return false;
+            // the game's own story conditions (the door itself reports "shut" during its first two seconds)
+            bool known = World.Knows(GameInfo.SceneName) && World.Knows(d.DoorData.ToScene) && EventManager.instance != null;
+            if (known && Time.realtimeSinceStartup - _sceneAt < 4f) return !World.Open(GameInfo.SceneName, d.DoorData.ToScene);
             try
             {
                 if (!d.CanEnter) return true;
                 if (_noInteract != null && (bool)_noInteract.GetValue(d)) return true;
             }
             catch { }
+            if (known) return false; // nothing to remember: the conditions of all doors are known
             if (!_lockedLoaded)
             {
                 _lockedLoaded = true;
@@ -832,7 +858,8 @@ namespace RCGAccess
             {
                 parts.Add(unseen > 0 ? Loc.T("exits_n_new", exits, unseen) : Loc.T("exits_n", exits));
                 foreach (Target t in _targets) if (t.QuestRoute) { parts.Add(Loc.T("quest_dir", t.Name, p != null ? GameInfo.Direction(p.transform.position, t.Pos) : "")); break; }
-                if (QuestHere) parts.Add(Loc.T("mark_here"));
+                if (StoryHere && StoryWhat != null) parts.Add(Loc.T(StoryWhat));
+                else if (QuestHere) parts.Add(Loc.T("mark_here"));
             }
             if (full && p != null)
             {
@@ -1136,6 +1163,7 @@ namespace RCGAccess
                 catch { }
             }
             Vector3 pp = p.transform.position;
+            UpdateHazardZones(pp, now);
             foreach (Collider c in _pits)
             {
                 if (c == null) continue;
@@ -1157,6 +1185,44 @@ namespace RCGAccess
                     string where = Mathf.Abs(cp.x - pp.x) > Mathf.Abs(cp.z - pp.z) ? GameInfo.SideWord(cp.x - pp.x) : Loc.T(cp.z > pp.z ? "dir_up" : "dir_down");
                     Speech.Say(Loc.T("pit_warn", where), false);
                 }
+            }
+        }
+
+        // lasers (tower floor 13), electrified floor (floor 50), rides in the theme park: they hurt on touch
+        private static readonly List<Hazard> _zones = new List<Hazard>();
+        private static float _nextZoneScan, _zoneToneAt, _zoneSpokenAt = -30f;
+
+        private static void UpdateHazardZones(Vector3 pp, float now)
+        {
+            if (now >= _nextZoneScan)
+            {
+                _nextZoneScan = now + 3f;
+                _zones.Clear();
+                try { _zones.AddRange(UnityEngine.Object.FindObjectsOfType<Hazard>()); } catch { }
+            }
+            if (_zones.Count == 0 || now < _zoneToneAt) return;
+            Hazard near = null;
+            float best = 1.8f;
+            Vector3 at = pp;
+            foreach (Hazard h in _zones)
+            {
+                if (h == null || !h.isActiveAndEnabled) continue;
+                foreach (Collider c in h.GetComponentsInChildren<Collider>())
+                {
+                    if (!c.enabled) continue;
+                    Vector3 cp = c.bounds.ClosestPoint(pp + Vector3.up * 0.5f);
+                    float d = Vector2.Distance(new Vector2(cp.x, cp.z), new Vector2(pp.x, pp.z));
+                    if (d < best) { best = d; near = h; at = cp; }
+                }
+            }
+            if (near == null) return;
+            _zoneToneAt = now + Mathf.Lerp(0.15f, 0.7f, Mathf.Clamp01(best / 1.8f));
+            Speech.Tone(Snd.Hazard, at.z > pp.z + 0.2f ? 620 : at.z < pp.z - 0.2f ? 410 : 510, 45, GameInfo.Pan(at.x - pp.x, 2f), 0.7f, 2, 380, 0);
+            if (now - _zoneSpokenAt > 25f)
+            {
+                _zoneSpokenAt = now;
+                string n = near.name.ToLowerInvariant();
+                Speech.Say(Loc.T(n.Contains("laser") ? "zone_laser" : n.Contains("electri") ? "zone_electric" : "zone_other"), false);
             }
         }
 
@@ -1995,6 +2061,11 @@ namespace RCGAccess
         /// <summary>Next room on the shortest known way from the current room to the goal, or null.</summary>
         private static string NextHop(string cur, string goal)
         {
+            if (World.Knows(cur) && World.Knows(goal))
+            {
+                List<string> way = World.Way(cur, goal);
+                if (way != null && way.Count > 0) return way[0];
+            }
             Dictionary<string, string> prev = new Dictionary<string, string>();
             Queue<string> queue = new Queue<string>();
             queue.Enqueue(cur);
@@ -2026,12 +2097,17 @@ namespace RCGAccess
         {
             bool mission;
             List<string> marks = MarkedScenes(out mission);
+            string cur = World.Canon(GameInfo.SceneName);
+            string what;
+            string story = World.Story(out what);
+            if (story != null && story != cur) { marks.Remove(story); marks.Insert(0, story); mission = true; }
             if (marks.Count == 0) return;
-            string cur = GameInfo.SceneName.ToLower();
-            string world = WorldOf(cur);
-            // the mark in the furthest area is the story goal (e.g. Skid Row in Downtown); marks in earlier areas
-            // are side quests (e.g. Fashion District in Uptown): story goal first
-            marks.Sort(delegate (string x, string y) { return WorldNo(y).CompareTo(WorldNo(x)); });
+            // the story goal first; without one, the mark in the furthest area counts as the story goal
+            marks.Sort(delegate (string x, string y)
+            {
+                if (x == story || y == story) return (x == story ? 0 : 1).CompareTo(y == story ? 0 : 1);
+                return WorldNo(y).CompareTo(WorldNo(x));
+            });
             int mainWorld = WorldNo(marks[0]);
             RCG.Player p = GameInfo.Player;
             Vector3 pp = p != null ? p.transform.position : Vector3.zero;
@@ -2047,8 +2123,8 @@ namespace RCGAccess
                 Target via = null;
                 string f;
                 if (hop != null)
-                    foreach (Target t in _targets) if (t.Kind == Kind.Exit && t.RoomGoal == null && t.ToScene.ToLower() == hop && !t.Locked) { via = t; break; }
-                if (via != null) f = hop == m ? "room_goal_direct" : "room_goal_via";
+                    foreach (Target t in _targets) if (t.Kind == Kind.Exit && t.RoomGoal == null && World.Canon(t.ToScene) == World.Canon(hop) && !t.Locked) { via = t; break; }
+                if (via != null) f = World.Canon(hop) == World.Canon(m) ? "room_goal_direct" : "room_goal_via";
                 else
                 {
                     // way unknown yet: suggest the nearest exit to a room not visited yet
@@ -2072,14 +2148,14 @@ namespace RCGAccess
                 string roomText = rl.Count == 1 ? rl[0] : rl.Count == 2 ? rl[0] + " " + Loc.T("and") + " " + rl[1] : Loc.T("more_n", rl[0], rl.Count - 1);
                 via.Name = Loc.T(fmt[via], roomText, doorName);
                 via.RoomGoal = first[via];
-                via.GoalHere = WorldNo(first[via]) == mainWorld;
+                via.GoalHere = story != null ? first[via] == story : WorldNo(first[via]) == mainWorld;
                 via.QuestRoute |= mission;
             }
             // story goal in another area and a bus stop here: name the stop to ride to
             try
             {
                 string main = marks[0];
-                if (WorldOf(main) != world)
+                if (main != cur)
                 {
                     Target bus = null;
                     foreach (Target t in _targets) if (t.Obj is BusStop) { bus = t; break; }
@@ -2090,11 +2166,12 @@ namespace RCGAccess
                         foreach (KeyValuePair<string, BusStopData.BusStopEntry> kv in bd.m_Entries)
                         {
                             string sc = (kv.Value.m_SceneName ?? "").ToLower();
-                            if (WorldOf(sc) != WorldOf(main) || !bd.IsStopUnlocked(kv.Key)) continue;
+                            if (World.Canon(sc) == cur || !bd.IsStopUnlocked(kv.Key)) continue;
                             int len = PathLen(sc, main);
                             if (len < bestLen) { bestLen = len; bestScene = sc; }
                         }
-                        if (bestScene != null)
+                        // only when riding saves at least two rooms
+                        if (bestScene != null && bestLen + 2 < PathLen(cur, main))
                         {
                             bus.Name = Loc.T("busstop_goal", GameInfo.RoomName(bestScene), GameInfo.RoomName(main));
                             bus.BusMain = true;
@@ -2116,6 +2193,11 @@ namespace RCGAccess
         /// <summary>Rooms on the shortest known way (0 = same room), or a large number if unknown.</summary>
         private static int PathLen(string from, string to)
         {
+            if (World.Knows(from) && World.Knows(to))
+            {
+                List<string> way = World.Way(from, to);
+                return way != null ? way.Count : 1000;
+            }
             if (from == to) return 0;
             Dictionary<string, int> dist = new Dictionary<string, int> { { from, 0 } };
             Queue<string> q = new Queue<string>();
@@ -2167,51 +2249,46 @@ namespace RCGAccess
             string ml = string.Join(", ", marks.ToArray());
             if (ml != _markLogged) { _markLogged = ml; Log.Write("Kartenmarkierungen" + (mission ? " (Mission)" : "") + ": " + ml); }
 
-            // targets: marked rooms first, otherwise quest locations that are room names
-            Predicate<string> isGoal;
-            if (marks.Count > 0) isGoal = delegate (string sc) { return marks.Contains(sc); };
+            // the story goal, then marked rooms, otherwise quest locations that are room names
+            string here = World.Canon(cur);
+            string story = World.Story(out StoryWhat);
+            StoryHere = story != null && story == here;
+            if (story != _storyLogged) { _storyLogged = story; Log.Write("Geschichte: naechstes Ziel " + (story ?? "keins") + " (" + StoryWhat + ")"); }
+            QuestHere = marks.Contains(cur) || marks.Contains(here);
+            List<string> goals = new List<string>();
+            if (story != null) { if (StoryHere) return; goals.Add(story); }
+            else if (marks.Count > 0) { if (QuestHere) return; goals.AddRange(marks); }
             else
+                foreach (Data_QuestItem q in quests)
+                    foreach (string sc in _graph.Keys)
+                        if (SceneMatches(sc, q.Locattion)) { if (sc == cur) { QuestHere = true; return; } goals.Add(sc); }
+            string hop = null;
+            int len = int.MaxValue;
+            foreach (string g in goals)
             {
-                if (quests.Count == 0) return;
-                isGoal = delegate (string sc)
-                {
-                    foreach (Data_QuestItem q in quests) if (SceneMatches(sc, q.Locattion)) return true;
-                    return false;
-                };
+                string h = NextHop(cur, g);
+                if (h == null) continue;
+                int l = PathLen(cur, g);
+                if (l < len) { len = l; hop = h; }
             }
-            if (isGoal(cur)) { QuestHere = true; return; }
-            // BFS over the learned room map
-            Dictionary<string, string> prev = new Dictionary<string, string>();
-            Queue<string> queue = new Queue<string>();
-            queue.Enqueue(cur);
-            prev[cur] = null;
-            string found = null;
-            while (queue.Count > 0 && found == null)
-            {
-                string n = queue.Dequeue();
-                HashSet<string> next;
-                if (!_graph.TryGetValue(n, out next)) continue;
-                foreach (string m in next)
-                {
-                    if (prev.ContainsKey(m)) continue;
-                    prev[m] = n;
-                    if (isGoal(m)) { found = m; break; }
-                    queue.Enqueue(m);
-                }
-            }
-            if (found == null) return;
-            string hop = found;
-            while (prev[hop] != null && prev[hop] != cur) hop = prev[hop];
+            if (hop == null) return;
+            hop = World.Canon(hop);
             foreach (Target t in _targets)
-                if (t.Kind == Kind.Exit && t.ToScene.ToLower() == hop && !t.Locked) t.QuestRoute = true;
+                if (t.Kind == Kind.Exit && World.Canon(t.ToScene) == hop && !t.Locked) t.QuestRoute = true;
         }
+
+        /// <summary>Text key of the next story step, and whether it happens in the current room.</summary>
+        public static string StoryWhat;
+        public static bool StoryHere;
+        private static string _storyLogged = "";
 
         public static string QuestText()
         {
             List<Data_QuestItem> qs = ActiveQuests();
             bool mission;
             List<string> marks = MarkedScenes(out mission);
-            if (qs.Count == 0 && marks.Count == 0) return Loc.T("no_quest");
+            string story = World.StoryText(), statues = World.StatueText();
+            if (qs.Count == 0 && marks.Count == 0 && story.Length == 0) return Loc.T("no_quest") + " " + statues;
             List<string> parts = new List<string>();
             if (marks.Count > 0)
             {
@@ -2225,9 +2302,10 @@ namespace RCGAccess
                 string name = GameInfo.TranslateOr(q.ItemName, GameInfo.Readable(q.ItemName));
                 string loc = string.IsNullOrEmpty(q.Locattion) ? "" : GameInfo.TranslateOr(q.Locattion, GameInfo.Readable(q.Locattion));
                 parts.Add(loc.Length > 0 ? Loc.T("quest_at", name, loc) : name);
-                if (parts.Count >= 3) break;
+                if (parts.Count >= 5) break;
             }
-            return Loc.T("quests") + ": " + string.Join(". ", parts.ToArray());
+            string all = (story.Length > 0 ? story + " " : "") + (parts.Count > 0 ? Loc.T("quests") + ": " + string.Join(". ", parts.ToArray()) + ". " : "") + statues;
+            return all.Trim();
         }
     }
 }

@@ -12,10 +12,10 @@ namespace RCGAccess
     public static class Hotkeys
     {
         private static float _rsDown;
-        private static bool _rsHoldDone;
+        private static bool _rsHoldDone, _lsDown;
         public static void Update()
         {
-            if (ModInput.Key(KeyCode.F11)) { ModMenu.Open(false); return; }
+            if (ModInput.KeyPlain(KeyCode.F11)) { ModMenu.Open(false); return; }
             if (ModInput.KeyPlain(KeyCode.F9)) Speech.Repeat();
             if (ModInput.KeyPlain(KeyCode.F10)) Speech.Stop();
             if (ModInput.KeyPlain(KeyCode.F7)) ChangeRate(1);
@@ -44,6 +44,8 @@ namespace RCGAccess
                 if (PhoneHelp.StoreOpen && ModInput.RightStickFlick() == StickDir.Right) Speech.Say(PhoneHelp.StoreMoneyText(), true);
                 return;
             }
+            // both sticks pressed = the user is about to call the scene description: no single functions then
+            if (Scene.ChordBusy) { _rsDown = 0f; _lsDown = false; return; }
             Bindings.Btn? cb = Bindings.CountButton();
             if (cb.HasValue && Bindings.Pressed(cb.Value)) Speech.Say(Combat.EnemyCountText(), true);
             // right stick: short press = guided navigation (tones and hints), hold = beacon on/off
@@ -55,7 +57,13 @@ namespace RCGAccess
                 if (!_rsHoldDone) { if (Settings.LsWalk) Navigator.ToggleGuide(); else Navigator.ToggleWalk(); }
                 _rsDown = 0f;
             }
-            if (Settings.LsWalk && ModInput.PadDown(Pad.LS)) Navigator.ToggleWalk();
+            // with the scene description's chord in use the left stick acts when it is released
+            if (Scene.ChordInUse)
+            {
+                if (ModInput.PadDown(Pad.LS)) _lsDown = true;
+                if (_lsDown && !ModInput.PadHeld(Pad.LS)) { _lsDown = false; if (Settings.LsWalk) Navigator.ToggleWalk(); }
+            }
+            else if (Settings.LsWalk && ModInput.PadDown(Pad.LS)) Navigator.ToggleWalk();
             switch (ModInput.RightStickFlick())
             {
                 case StickDir.Up: Navigator.Cycle(-1); break;

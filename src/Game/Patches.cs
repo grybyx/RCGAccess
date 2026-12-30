@@ -231,8 +231,12 @@ namespace RCGAccess
                 if (__0 >= cur || cur <= 0) return;
                 if (GameState.CurrentState != GameStates.Playing && GameState.CurrentState != GameStates.Cinematic) return;
                 Combat.OnPlayerHit(__instance, cur - __0);
-                if (Settings.DamageHelp == 2) __0 = cur;
-                else if (Settings.DamageHelp == 1) __0 = cur - Mathf.CeilToInt((cur - __0) / 2f);
+                if (Settings.Invulnerable) __0 = cur;
+                else
+                {
+                    if (Settings.HalfDamage) __0 = cur - Mathf.CeilToInt((cur - __0) / 2f);
+                    if (Settings.KeepAlive && __0 < 1) { __0 = 1; Combat.OnKeptAlive(); }
+                }
             }
             catch (Exception e) { Log.Error("StaminaPre", e); }
         }
@@ -356,6 +360,8 @@ namespace RCGAccess
         private static MethodInfo _setQuick = AccessTools.PropertySetter(typeof(CombatInput), "Quick");
         private static MethodInfo _setJump = AccessTools.PropertySetter(typeof(CombatInput), "Jump");
         private static MethodInfo _setTaunt = AccessTools.PropertySetter(typeof(CombatInput), "Taunt");
+        private static MethodInfo _setRecruit = AccessTools.PropertySetter(typeof(CombatInput), "Recruit");
+        private static MethodInfo _setBlock = AccessTools.PropertySetter(typeof(CombatInput), "Block");
         private static readonly object[] _arg = new object[1];
         private static PlayerInput _cachedInput;
         private static RCG.Player _cachedPlayer;
@@ -365,8 +371,16 @@ namespace RCGAccess
             try
             {
                 if (__instance.PlayerID != 0) return;
-                if (ModMenu.IsOpen) return;
+                if (ModMenu.IsOpen || Freeze.On) return;
                 if (GameState.CurrentState != GameStates.Playing || __instance.LockInput) return;
+                if (Scene.ChordBusy)
+                {
+                    // the chord for the scene description uses LB and RB as well: the game must not see them
+                    _arg[0] = false;
+                    if (_setTaunt != null) _setTaunt.Invoke(__instance, _arg);
+                    if (_setRecruit != null) _setRecruit.Invoke(__instance, _arg);
+                    if (_setBlock != null) _setBlock.Invoke(__instance, _arg);
+                }
                 if (__instance != _cachedInput || _cachedPlayer == null)
                 {
                     _cachedInput = __instance;

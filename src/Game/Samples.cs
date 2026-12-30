@@ -17,6 +17,11 @@ namespace RCGAccess
         }
 
         /// <summary>Same line: low tones, then the high tone when the enemy is on your line.</summary>
+        public static void Reach(float d)
+        {
+            Speech.RawTone(Combat.ReachPitch, 30, 0, 0.8f * Settings.KnockVolume / 100f * Settings.LineVolume / 100f, 0, Combat.ReachPitch, d);
+        }
+
         public static void Line(float d)
         {
             float v = KV;

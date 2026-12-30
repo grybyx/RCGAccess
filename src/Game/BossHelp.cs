@@ -32,12 +32,14 @@ namespace RCGAccess
         public static bool BossInAir(EnemyEnitity b, Vector3 pp)
         {
             if (b == null) return false;
+            if (b is NOIZE_Entity) return !NoizeHelp.Hittable;
             if (_sc != null && b is SeamstressEnitity) return !_sc.bStunned && !_ground;
             return b.transform.position.y > pp.y + 1.2f;
         }
 
         public static bool BossVulnerable(EnemyEnitity b)
         {
+            if (b is NOIZE_Entity) return NoizeHelp.Resting;
             return b != null && _sc != null && b is SeamstressEnitity && _sc.bStunned;
         }
 
@@ -160,7 +162,7 @@ namespace RCGAccess
                 Speech.Tone(Snd.Boss, 523, 70, 0, 0.8f, 1, 523, 0);
                 Speech.Tone(Snd.Boss, 659, 70, 0, 0.8f, 1, 659, 80);
                 Speech.Tone(Snd.Boss, 784, 120, 0, 0.8f, 1, 784, 160);
-                if (Settings.BossAssist && _fStun != null)
+                if (Settings.EaseHibari && _fStun != null)
                 {
                     try { float left0 = (float)_fStun.GetValue(_sc); _fStun.SetValue(_sc, left0 + 6f); Log.Write("Hibari: Erleichterung, benommen " + left0.ToString("F1") + " + 6 s"); } catch { }
                 }
@@ -188,7 +190,7 @@ namespace RCGAccess
                     if (shooting && !_needleFired && _reflector)
                     {
                         _needleFired = true;
-                        if (Settings.BossAssist)
+                        if (Settings.EaseHibari)
                         {
                             Log.Write("Hibari: Nadel abgeschossen, Spieler " + pp.ToString("F2") + ", Erleichterung an");
                             if (Settings.BossMoves) Speech.Say(Loc.T("needle_go_good"), true);
@@ -200,7 +202,7 @@ namespace RCGAccess
                             if (Settings.BossMoves) Speech.Say(Loc.T(hit ? "needle_go_good" : "needle_go"), true);
                         }
                     }
-                    if (Settings.BossAssist) AssistNeedle(brc, shooting, now);
+                    if (Settings.EaseHibari) AssistNeedle(brc, shooting, now);
                     if (brc.gameObject.activeInHierarchy && now >= _needleBeepAt && Settings.BossBeacon)
                     {
                         Vector3 np = brc.transform.position;
@@ -408,7 +410,7 @@ namespace RCGAccess
         {
             try
             {
-                if (Settings.BossAssist)
+                if (Settings.EaseHibari)
                 {
                     if (!_spotAnnounced && Settings.BossMoves)
                     {
@@ -500,6 +502,87 @@ namespace RCGAccess
 
         private static readonly string[] MoveWords = { "attack", "charge", "dash", "rush", "throw", "grab", "slam", "stomp", "kick", "punch", "shoot", "fire", "spin", "combo", "summon", "rock", "pillar", "shockwave", "projectile", "uppercut", "headbutt", "tackle", "swing", "beam", "laser", "bomb", "dive", "riff", "portal", "orb" };
 
+        // state of the game | German, first time | English, first time | German, later | English, later. "" = say nothing.
+        private static readonly string[] Known =
+        {
+            // Misuzu
+            "Misuzu_ShoulderTackle_Start|Misuzu nimmt Anlauf: hoch oder runter aus ihrer Bahn, am besten steht eine Säule hinter dir!|Misuzu gets ready to charge: up or down out of her way, best with a pillar behind you!|Ansturm!|Charge!",
+            "Misuzu_ShoulderTackle_TauntAtStart||||", "Misuzu_ShoulderTackle_Running||||", "Misuzu_ShoulderTackle_Getup||||", "Misuzu_ShoulderTackle_GetHit||||",
+            "Misuzu_ShoulderTackle_Turning|dreht um|turns around|dreht um|turns around",
+            "Misuzu_ShoulderTackle_CollideWithPillar|Misuzu kracht in die Säule!|Misuzu crashes into the pillar!|Säule!|Pillar!",
+            "Misuzu_ShoulderTackle_CollideWithPillarBounce||||",
+            "Misuzu_ShoulderTackle_CollideWithPillarLie|Misuzu liegt benommen da, jetzt zuschlagen!|Misuzu lies there dazed, hit her now!|benommen, zuschlagen!|dazed, hit now!",
+            "Misuzu_Meteor_JumpUpStart|Misuzu springt hoch und stürzt gleich auf dich: weglaufen!|Misuzu jumps up and will crash down on you: run!|Sprung, weglaufen!|Jump, run!",
+            "Misuzu_Meteor_JumpUpLoop||||", "Misuzu_Meteor_ChaseInAir||||", "Misuzu_Meteor_Landing||||", "Misuzu_Meteor_Landing_Hit||||", "Misuzu_Meteor_Landing_Missed||||",
+            "Misuzu_Meteor_Falling|stürzt herunter|comes down|stürzt|falls",
+            "Misuzu_Meteor_Landing_Missed_Loop|Daneben! Jetzt zuschlagen.|Missed! Hit her now.|Daneben, zuschlagen!|Missed, hit now!",
+            "Misuzu_Roar_TurnRed|Misuzu brüllt und wird rot vor Wut, ab jetzt ist sie schneller.|Misuzu roars and turns red with rage, from now on she is faster.|brüllt|roars",
+            // Yamada
+            "YamadaForceField|Yamada zieht einen Ring aus Gegenständen um sich, gleich wirft er sie.|Yamada pulls a ring of objects around himself and will throw them.|Ring aus Gegenständen|Ring of objects",
+            "YamadaForceField_Shoot|Er wirft, ausweichen!|He throws, dodge!|wirft!|throws!",
+            "YamadaMatterCrusher_Start|Von links und rechts kommen Energiewände zu dir: hoch oder runter weg!|Energy walls come at you from left and right: get away up or down!|Energiewände, hoch oder runter!|Energy walls, up or down!",
+            "YamadaSuperHeroLandingAttack_Start|Yamada springt hoch und landet gleich auf dir: weglaufen!|Yamada jumps up and will land on you: run!|Sprung, weglaufen!|Jump, run!",
+            "YamadaSuperHeroLandingAttack_Falling||||", "YamadaSuperHeroLandingAttack_Landed|gelandet|landed|gelandet|landed",
+            "YamadaWormChi_Start|Yamada lenkt eine Energieschlange zu dir, in Bewegung bleiben!|Yamada steers a snake of energy at you, keep moving!|Energieschlange!|Energy snake!",
+            "YamadaWormChi_Loop||||", "YamadaWormChi_End||||", "YamadaTeleportOut_Normal|verschwindet|vanishes|verschwindet|vanishes",
+            "YamadaTeleportOut_To_TK_Attack_Phase2|verschwindet|vanishes|verschwindet|vanishes", "YamadaTeleportOut_To_TK_Attack_Phase3|verschwindet|vanishes|verschwindet|vanishes",
+            "YamadaTeleportIn_Normal|taucht auf {0}|appears {0}|taucht auf {0}|appears {0}", "YamadaTeleportIn_To_TK_Attack_Phase2|taucht auf {0}|appears {0}|taucht auf {0}|appears {0}", "YamadaTeleportIn_To_TK_Attack_Phase3|taucht auf {0}|appears {0}|taucht auf {0}|appears {0}",
+            "YamadaPhaseChangeStorm|Yamada entfesselt einen Sturm.|Yamada unleashes a storm.|Sturm|Storm", "YamadaPhaseChangeStormWait||||", "YamadaPhaseChangeStormEnd||||", "YamadaPhaseChange||||", "YamadaPhaseChangeWait||||", "YamadaPhaseChangeEnd||||",
+            "YamadaTauntAfterAttack|Er prahlt, jetzt zuschlagen!|He is showing off, hit him now!|prahlt, zuschlagen!|shows off, hit now!",
+            // Abobo
+            "Abobo_BigBreathStart|Abobo holt tief Luft und saugt dich an, von oben fallen Steine: weg von ihm!|Abobo takes a deep breath and pulls you in, stones fall from above: get away from him!|Tief Luft geholt, weg!|Deep breath, get away!",
+            "Abobo_BigBreathLoop||||", "Abobo_BigBreathEnd|Atem vorbei|breath over|Atem vorbei|breath over",
+            "Abobo_SuperJumpToRock|Abobo springt zu einem Felsen.|Abobo jumps to a rock.|springt zum Felsen|jumps to the rock",
+            "Abobo_PickupRock|Er hebt den Felsen hoch.|He lifts the rock.|hebt den Felsen|lifts the rock", "Abobo_RockIdle||||",
+            "Abobo_RockThrow|Er wirft den Felsen, hoch oder runter ausweichen!|He throws the rock, dodge up or down!|Felsen fliegt!|Rock flying!",
+            "Abobo_WorldBreaker|Abobo holt zum Bodenschlag aus: Abstand halten!|Abobo winds up for a ground smash: keep away!|Bodenschlag, Abstand!|Ground smash, away!",
+            "Abobo_TauntAfterAttack|Er prahlt, jetzt zuschlagen!|He is showing off, hit him now!|prahlt, zuschlagen!|shows off, hit now!",
+            "Abobo_PhaseChange|Abobo wird wütend.|Abobo gets angry.|wütend|angry", "Abobo_PhaseChangeWait||||", "Abobo_PhaseChangeEnd||||",
+            // Sabuko
+            "SabukoTeleportOut|verschwindet|vanishes|verschwindet|vanishes", "SabukoTeleportIn|taucht auf {0}|appears {0}|taucht auf {0}|appears {0}",
+            "SabukoChangeFormLong|Sabuko wechselt die Gestalt, ab jetzt greift sie anders an.|Sabuko changes her form, from now on she attacks differently.|neue Gestalt|new form",
+            "SabukoChangeFormQuick||||", "SabukoChangeFormQuick_BackToCurrentForm||||", "SabukoChangeFormQuick_PreviousForm||||", "SabukoPhaseChange||||", "SabukoLandOnTopOfDoor||||",
+            "SabukoJumpToTopOfDoor|Sabuko springt oben auf die Tür, dort ist sie nicht zu treffen.|Sabuko jumps on top of the door, you cannot hit her there.|oben auf der Tür|on top of the door",
+            "SabukoTauntOnTopOfDoor||||", "SabukoJumpFromDoorToPlayer|Sie springt von oben auf dich, weg!|She jumps down on you, move!|springt auf dich!|jumps at you!",
+            "Sabuko_FishRain_JumpingUp|Fischregen: gleich fallen Fische herunter, in Bewegung bleiben!|Fish rain: fish will fall down, keep moving!|Fischregen!|Fish rain!",
+            "Sabuko_FishRain_DoingAttack||||", "Sabuko_FishRain_Falling|Sie kommt wieder herunter.|She comes down again.|kommt herunter|comes down",
+            "Sabuko_FishStream|Ein Schwall Fische schießt vor ihr heraus: hoch oder runter weg!|A stream of fish shoots out in front of her: away up or down!|Fischstrahl!|Fish stream!",
+            "Sabuko_DragonInferno|Drachenfeuer: Abstand halten!|Dragon fire: keep away!|Drachenfeuer!|Dragon fire!",
+            "Sabuko_DragonFireWall|Eine Feuerwand, Abstand halten!|A wall of fire, keep away!|Feuerwand!|Wall of fire!",
+            "Sabuko_RabbitMarageAttackStart|Hasen-Doppelgänger greifen an: in Bewegung bleiben!|Rabbit doubles attack: keep moving!|Doppelgänger!|Doubles!",
+            "Sabuko_RabbitMarageAttackLoop||||", "Sabuko_RabbitMarageAttackEnd||||", "Sabuko_RabbitMarageWaiting||||", "Sabuko_RabbitMarageTeleportIn||||", "Sabuko_RabbitMarage_TeleportOut||||",
+            // Hasebe and Mami
+            "HAM_AgroCircus_JumpToLocation|Die beiden starten einen gemeinsamen Angriff.|The two start an attack together.|gemeinsamer Angriff|joint attack",
+            "HAM_DoubleTornado_JumpToLocation|Doppelter Wirbelsturm: Abstand halten, danach sind beide benommen.|Double tornado: keep away, afterwards both are dazed.|Wirbelsturm!|Tornado!",
+            "Hasabe_DoubleTornado_Join||||", "Hasabe_DoubleTornado_Attacking||||", "HAM_DoubleTornado_TwirlEnd||||",
+            "HAM_DoubleTornado_TwirlLanding|Benommen, jetzt zuschlagen!|Dazed, hit now!|benommen, zuschlagen!|dazed, hit now!",
+            "HAM_OtherDefeatState|Eine der beiden ist am Boden.|One of the two is down.|eine am Boden|one is down", "HAM_OtherDefeatState_Loop||||", "HAM_GetupAfterOtherDefeat||||",
+            "HAMAngel_Spawn|Ihre Seelen steigen als Engel auf.|Their souls rise as angels.|Engel|Angels", "HAMAngel_GoToLocation||||", "HAMAngel_WaitAtLocation||||", "HAMAngel_GoBackIntoBody||||",
+            "HAMAngel_FireLaserEyes|Laser aus den Augen, ausweichen!|Laser from the eyes, dodge!|Augenlaser!|Eye laser!",
+            "HAMAngel_FireLaserMouth_GoToLocation||||", "HAMAngel_FireLaserMouth|Laser aus dem Mund, ausweichen!|Laser from the mouth, dodge!|Mundlaser!|Mouth laser!",
+        };
+        private static Dictionary<string, string[]> _known;
+
+        /// <summary>Text for a move of a boss: long the first time, then short; "" = nothing to say, null = not in the list.</summary>
+        private static string KnownMove(string state, EnemyEnitity b)
+        {
+            if (_known == null)
+            {
+                _known = new Dictionary<string, string[]>();
+                foreach (string k in Known) { string[] q = k.Split('|'); _known[q[0]] = q; }
+            }
+            string s = state.Substring(state.LastIndexOf('.') + 1);
+            string[] p;
+            if (!_known.TryGetValue(s, out p)) return null;
+            string t = _hintSaid.Add(s) ? p[Loc.IsGerman ? 1 : 2] : p[Loc.IsGerman ? 3 : 4];
+            if (t.IndexOf("{0}", StringComparison.Ordinal) >= 0)
+            {
+                RCG.Player pl = GameInfo.Player;
+                t = string.Format(t, pl != null ? GameInfo.Direction(pl.transform.position, b.transform.position) : "").Trim();
+            }
+            return t;
+        }
+
         private static void UpdateMoves(float now)
         {
             EnemyEnitity b = _boss;
@@ -513,7 +596,15 @@ namespace RCGAccess
             if (st == prev) return;
             _lastStates[id] = st;
             Log.Write("Boss-Zustand " + Combat.EnemyName(b) + ": " + st);
-            if (b is SeamstressEnitity || !Settings.BossMoves) return; // Hibari: own announcements above
+            if (b is SeamstressEnitity || b is NOIZE_Entity || !Settings.BossMoves) return; // these two have their own announcements
+            string known = KnownMove(st, b);
+            if (known != null)
+            {
+                if (known.Length == 0) return;
+                _moveSaidAt = now;
+                Speech.Say(known, true);
+                return;
+            }
             string l = st.ToLowerInvariant();
             if (l.Contains("getup") || l.Contains("recover") || l.Contains("end") || l.Contains("land") || l.Contains("gethit") || l.Contains("idle") || l.Contains("walk")) return;
             bool move = false;

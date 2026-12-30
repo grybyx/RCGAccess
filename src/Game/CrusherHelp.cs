@@ -24,9 +24,9 @@ namespace RCGAccess
             _crusher = w;
             _nextMark = 0; _pauses = 0; _lastState = "Closing";
             float speed = _fSpeed != null ? (float)_fSpeed.GetValue(w) : 0f;
-            if (Settings.BossAssist && _fSpeed != null && speed > 0f) _fSpeed.SetValue(w, speed / 3f);
-            Log.Write("Schrottpresse schliesst: Tempo " + speed.ToString("F4") + "/s" + (Settings.BossAssist ? ", Erleichterung: ein Drittel" : ""));
-            Speech.Say(Loc.T(Settings.BossAssist ? "crusher_start_easy" : "crusher_start"), false);
+            if (Settings.EaseCrusher && _fSpeed != null && speed > 0f) _fSpeed.SetValue(w, speed / 3f);
+            Log.Write("Schrottpresse schliesst: Tempo " + speed.ToString("F4") + "/s" + (Settings.EaseCrusher ? ", Erleichterung: ein Drittel" : ""));
+            Speech.Say(Loc.T(Settings.EaseCrusher ? "crusher_start_easy" : "crusher_start"), false);
         }
 
         public static void Update()

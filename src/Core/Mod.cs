@@ -18,7 +18,7 @@ namespace RCGAccess
 
     public static class Mod
     {
-        public const string Version = "0.5.5";
+        public const string Version = "0.6.0";
         public static string GameDir;
         public static string DataDir;
         public static string ProtoDir;
@@ -36,6 +36,7 @@ namespace RCGAccess
             Log.Write("RCGAccess " + Version + " startet. Unity " + Application.unityVersion + ", Spielordner " + gameRoot);
             Settings.Load();
             Speech.Start();
+            Scene.Init(DataDir);
             try
             {
                 Harmony = new Harmony("grybyx.rcgaccess");
@@ -50,7 +51,7 @@ namespace RCGAccess
             Ready = true;
         }
 
-        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, LoadSceneMode mode)
         {
             try
             {
@@ -59,6 +60,7 @@ namespace RCGAccess
                 Navigator.OnSceneLoaded(scene.name);
                 BossHelp.OnSceneLoaded();
                 CrusherHelp.OnSceneLoaded();
+                NoizeHelp.OnSceneLoaded();
                 Combat.OnSceneLoaded(scene.name);
             }
             catch (Exception e) { Log.Error("OnSceneLoaded", e); }
@@ -84,6 +86,9 @@ namespace RCGAccess
                 ModInput.Poll();
                 Speech.Update();
                 GameInfo.Update();
+                Scene.Pump();
+                // Alt+F4 always ends the game, also from the mod menu and while the mod holds the game
+                if (ModInput.Alt() && ModInput.Key(KeyCode.F4)) { Log.Write("Alt+F4: Spiel wird beendet."); Application.Quit(); return; }
 
                 if (!_announced && Time.realtimeSinceStartup - _startTime > 1.0f && (GameInfo.LanguageKnown || Time.realtimeSinceStartup - _startTime > 12f))
                 {
@@ -107,12 +112,19 @@ namespace RCGAccess
                 }
                 if (!_firstMenuDone) return;
 
+                Scene.Update();
+                if (Scene.Active) return;
+                Controls.Update();
+                if (Controls.Active) return;
+
                 Hotkeys.Update();
                 UiReader.Update();
+                MovieHelp.Update();
                 PhoneHelp.Update();
                 NpcHelp.Update();
                 Combat.Update();
                 BossHelp.Update();
+                NoizeHelp.Update();
                 BusHelp.Update();
                 CrusherHelp.Update();
                 Navigator.Update();
@@ -130,6 +142,7 @@ namespace RCGAccess
             try
             {
                 if (ModMenu.IsOpen) { ModMenu.LateUpdate(); return; }
+                if (Freeze.On) return;
                 UiReader.LateUpdate();
             }
             catch (Exception e) { Log.Error("LateUpdate", e); }
@@ -138,6 +151,7 @@ namespace RCGAccess
         private void OnApplicationQuit()
         {
             try { Settings.Save(); } catch { }
+            try { Scene.Shutdown(); } catch { }
             try { Speech.Shutdown(); } catch { }
         }
     }

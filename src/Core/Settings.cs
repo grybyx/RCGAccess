@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -13,7 +13,7 @@ namespace RCGAccess
     /// <summary>All switches and values of the mod (RCGAccess\RCGAccess.ini).</summary>
     public static class Settings
     {
-        public const int CurrentMenuVersion = 14;
+        public const int CurrentMenuVersion = 15;
 
         // Funktionen
         public static bool Menus = true;
@@ -33,9 +33,27 @@ namespace RCGAccess
         public static bool MoneySpeak = false;
         public static bool PickupSpeak = true;
         public static bool ItemNav = true;
-        public static int DamageHelp = 0;        // 0 aus, 1 halber Schaden, 2 unverwundbar
+        // help with damage: each effect has its own switch, all can be combined
+        public static bool Invulnerable = false;
+        public static bool HalfDamage = false;
+        public static bool KeepAlive = false;    // health never drops below 1
         public static int BossDamage = 0;        // 0 normal, 1 doppelt, 2 vierfach, 3 ein Treffer pro Phase
-        public static bool BossAssist = false;   // boss mechanics succeed (Hibari's homing needle always hits)
+        public static bool EaseHibari = false;   // Hibari's homing needle always hits her, she stays stunned longer
+        public static bool EaseCrusher = false;  // the car crusher closes three times slower
+        public static bool EaseNoize = false;    // the notes of Noize's song do not hurt
+        // announcement of the controls when the game starts: 0 off, 1 only the first time, 2 every start
+        public static int ControlsAnnounce = 1;
+        public static int ControlsShown = 0;     // version of the text that was heard last
+        // scene descriptions
+        public static bool MovieDescriptions = true; // short descriptions of what comic scenes and boss intros show
+        public static bool SceneEnabled = false;     // On Demand Scene Description
+        public static int ScenePad = 1;              // 0 off, 1 both sticks + LB + RB, 2 both sticks + LT + RT
+        public static int SceneKey = 0;              // 0 Shift F11, 1 Ctrl Shift F5, 2 off
+        public static bool SceneAutoUpdate = true;
+        public static bool SceneNoteShown = false;
+        public static int SceneCount = 0;
+        public static bool ReachTone = true;     // third radar tone: the enemy is close enough and in front of you
+        public static int HitReach = 0;          // learned reach of normal hits in cm, 0 = not known yet
         public static int EnemyCountButton = 0; // 0 automatisch, 1 LB, 2 RB, 3 LT, 4 RT, 5 Back, 6 aus
         public static bool PadKeys = true;
         public static bool AutoWalkStopForEnemies = true;
@@ -164,6 +182,9 @@ namespace RCGAccess
             if (v.Length == 0) return;
             switch (k.ToLowerInvariant())
             {
+                // up to 0.5.5: one list for damage and one switch for all eased mechanics
+                case "damagehelp": if (v == "2") Invulnerable = true; else if (v == "1") HalfDamage = true; break;
+                case "bossassist": if (v == "1") { EaseHibari = true; EaseCrusher = true; EaseNoize = true; } break;
                 case "voicede": VoicesSapi = SetVoice(VoicesSapi, 0x07, v); break;
                 case "voiceen": VoicesSapi = SetVoice(VoicesSapi, 0x09, v); break;
                 case "voicedeonecore": VoicesOneCore = SetVoice(VoicesOneCore, 0x07, v); break;

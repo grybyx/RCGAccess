@@ -12,6 +12,15 @@ namespace RCGAccess
         public enum Btn { LB, RB, LT, RT, Back, LS, RS }
 
         private static readonly HashSet<Btn> _used = new HashSet<Btn>();
+        private static readonly Dictionary<string, List<string>> _actions = new Dictionary<string, List<string>>();
+
+        /// <summary>The controller buttons the game really uses for one of its actions, spoken ("LB / L1"); "" if unknown.</summary>
+        public static string For(string action)
+        {
+            List<string> l;
+            if (!_actions.TryGetValue(action, out l)) return "";
+            return string.Join(L.T(" oder ", " or "), l.ToArray());
+        }
         public static bool Known;
         private static float _nextTry;
 
@@ -59,6 +68,14 @@ namespace RCGAccess
                         try { InputAction ia = ReInput.mapping.GetAction(a.actionId); if (ia != null) act = ia.name; } catch { }
                         sb.Append(a.elementIdentifierName).Append('=').Append(act).Append(m.enabled ? "" : "(aus)").Append("; ");
                         Btn b;
+                        if (a.actionId >= 0 && m.enabled)
+                        {
+                            Btn sb2;
+                            string el = Classify(a.elementIdentifierName, out sb2) == true ? Name(sb2) : a.elementIdentifierName;
+                            List<string> al;
+                            if (!_actions.TryGetValue(act, out al)) { al = new List<string>(); _actions[act] = al; }
+                            if (!al.Contains(el)) al.Add(el);
+                        }
                         if (a.actionId >= 0 && Classify(a.elementIdentifierName, out b) == true) _used.Add(b);
                     }
                 }

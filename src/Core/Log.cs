@@ -21,9 +21,6 @@ namespace RCGAccess
                 try { if (File.Exists(path)) File.Copy(path, Path.Combine(Mod.DataDir, "RCGAccess_vorher.log"), true); } catch { }
                 _main = new StreamWriter(path, false, new UTF8Encoding(false));
                 _main.AutoFlush = true;
-                string tp = Path.Combine(Mod.ProtoDir, "texte_" + DateTime.Now.ToString("yyyy-MM-dd") + ".txt");
-                _texts = new StreamWriter(tp, true, new UTF8Encoding(false));
-                _texts.AutoFlush = true;
                 _main.WriteLine("RCGAccess Protokoll " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             }
             catch { }
@@ -43,6 +40,19 @@ namespace RCGAccess
 
         public static void Text(string where, string s)
         {
+            if (!Settings.VerboseLog) return;
+            lock (_lock)
+            {
+                try
+                {
+                    if (_texts == null)
+                    {
+                        _texts = new StreamWriter(Path.Combine(Mod.ProtoDir, "texte_" + DateTime.Now.ToString("yyyy-MM-dd") + ".txt"), true, new UTF8Encoding(false));
+                        _texts.AutoFlush = true;
+                    }
+                }
+                catch { }
+            }
             lock (_lock) { try { if (_texts != null) _texts.WriteLine(Stamp() + " [" + where + "] " + s); } catch { } }
         }
 
